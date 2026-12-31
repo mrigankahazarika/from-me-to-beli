@@ -1,0 +1,1703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1130">
+<title>2026 → 2027 · The Convergence</title>
+<style>
+/* ═══════════════════════════════════════════════════════════════════════
+   2026 → 2027 · THE CONVERGENCE
+   A single-file, dependency-free New Year experience.
+   Layers (back → front):
+     z1  canvas #sky    · twilight→dawn gradient, stars, moon/sun, aurora, holo-grid
+     z2  svg    #mFar   · far mountain ridge (parallax)
+     z3  svg    #mMid   · mid ridge + solarpunk eco-architecture (draws in)
+     z4  svg    #mNear  · near hills, swaying trees, bioluminescent terrain veins
+     z5  canvas #water  · mirrored sky + shimmering reflections & ripples
+     z6  svg    #vineL/R· foreground botanical roots → fiber-optic circuitry
+     z10 div    #hero   · "2026→2027" typography, glow, poetic subtitle
+     z20 canvas #fx     · fireflies→constellations, light orbs, glyph particles
+     z25 #vignette · z30 HUD chips · z32 control dock · z40 light-flare bloom
+   ═══════════════════════════════════════════════════════════════════════ */
+
+:root{
+  --display: 'Inter','Segoe UI',system-ui,-apple-system,'Helvetica Neue',sans-serif;
+  --mono: 'JetBrains Mono',ui-monospace,'SF Mono','Cascadia Mono',Menlo,Consolas,monospace;
+
+  /* palette anchors — interpolated live by JS as 2026 → 2027 */
+  --m-far:#3b4470;  --m-mid:#263d52;  --m-near:#1a3339;
+  --rim: rgba(226,238,252,.30);
+  --canopy:#163a30; --canopy2:#1b4537; --trunk:#231f2e;
+  --arch:#0a2026;   --win:#bff7e6;    --vein:#7dfabf;
+  --leaf:#2e5546;   --vineStem:#57755f; --lightdot:#ffd98e;
+  --heroGlow: rgba(232,165,75,.32);
+}
+
+*{ margin:0; padding:0; box-sizing:border-box; }
+html,body{ height:100%; }
+body{
+  background:#0b0e24;
+  overflow:hidden;
+  overscroll-behavior:none;
+  font-family:var(--display);
+  color:#e8eef6;
+  -webkit-font-smoothing:antialiased;
+  opacity:0;               /* gentle fade-in once the scene is primed */
+  transition:opacity .9s ease;
+}
+body.ready{ opacity:1; }
+noscript{ display:block; padding:24px; font-family:var(--mono); font-size:12px; }
+
+#stage{
+  position:fixed; inset:0;
+  height:100vh; height:100dvh;
+  overflow:hidden;
+  user-select:none; -webkit-user-select:none;
+}
+canvas{ position:absolute; display:block; }
+
+/* ── sky & fx canvases ─────────────────────────────────────────────── */
+#sky,#fx{ left:0; top:0; width:100%; height:100%; }
+#sky{ z-index:1; }
+#fx { z-index:20; pointer-events:none; }
+
+/* ── water (bottom 22% of the viewport, mirrors the sky) ───────────── */
+#water{
+  left:0; top:78%;                 /* keep in sync with HORIZON = 0.78 in JS */
+  width:100%; height:22%;
+  z-index:5;
+}
+
+/* ── mountain ridges (SVG, razor-sharp at any resolution) ──────────── */
+svg.ridge{
+  position:absolute; left:-10%; width:120%;
+  bottom:22%; height:78%;
+  display:block; pointer-events:none;
+  will-change:transform;
+}
+#mFar{ z-index:2; } #mMid{ z-index:3; } #mNear{ z-index:4; }
+#mFar .body{ fill:var(--m-far); }
+#mMid .body{ fill:var(--m-mid); }
+#mNear .body{ fill:var(--m-near); }
+.rim{ fill:none; stroke:var(--rim); stroke-width:1.1; }
+.abody{ fill:var(--arch); }
+
+/* glowing stroke paths — hidden until JS "draws" them (dashoffset)   */
+.draw{
+  fill:none; stroke:var(--vein); stroke-width:1.6; stroke-linecap:round;
+  stroke-dasharray:100; stroke-dashoffset:100;
+}
+.terrvein{ stroke-width:1.7; opacity:.78; }
+/* halo strokes: a wider, faint duplicate path under each crisp vein gives
+   a bioluminescent glow with pure geometry — no SVG filter re-raster per
+   frame. JS animates every .draw element, so halos stay in sync free. */
+.halo{ stroke-width:4.2; opacity:.30; }
+#archi{ opacity:0; }                       /* gated by JS as 2027 dawns */
+.win{ fill:var(--win); animation:winflick 3.4s ease-in-out infinite; }
+@keyframes winflick{ 0%,100%{opacity:.45} 50%{opacity:1} }
+
+/* swaying stylized trees */
+.trunkp{ fill:var(--trunk); }
+.c1{ fill:var(--canopy); } .c2{ fill:var(--canopy2); }
+.dlights{ opacity:0; } .dlights circle{ fill:var(--lightdot); }
+
+/* ── foreground vines / roots → fiber-optic circuitry ──────────────── */
+#vineL,#vineR{
+  position:absolute; bottom:-6px;
+  height:min(44vh,400px); width:auto;
+  z-index:6; pointer-events:none; overflow:visible;
+  will-change:transform;
+}
+#vineL{ left:-10px; } #vineR{ right:-10px; }
+/* tips dissolve into the dark instead of ending in a visible cap */
+#vineL, #vineR{
+  -webkit-mask-image: linear-gradient(to top, #000 72%, transparent 97%);
+          mask-image: linear-gradient(to top, #000 72%, transparent 97%);
+}
+.stem{ stroke:var(--vineStem); stroke-width:3.4; fill:none; stroke-linecap:round; }
+.stem.s2{ stroke-width:2.4; }
+.leaf{ fill:var(--leaf); opacity:.92; }
+.veinG{ opacity:0; }
+.vnode{ fill:var(--vein); }
+
+/* ── hero typography ───────────────────────────────────────────────── */
+#heroWrap{
+  position:absolute; inset:0; z-index:10;
+  display:flex; align-items:center; justify-content:center;
+  pointer-events:none;
+}
+#hero{
+  display:flex; flex-direction:column; align-items:center;
+  gap:clamp(14px,3.2vh,30px);
+  transform:translateY(-5vh);           /* sits a touch above centre   */
+  will-change:transform;
+}
+#year{
+  position:relative; z-index:0;         /* stacking context for glow   */
+  font:600 clamp(64px,15.5vw,232px)/1 var(--display);
+  letter-spacing:-.015em;
+  color:#f2ead9;
+  white-space:nowrap;
+  will-change:text-shadow;
+}
+#yearGlow{
+  position:absolute; display:block;
+  inset:-30% -16%; z-index:-1;
+  background:radial-gradient(closest-side, var(--heroGlow), transparent 72%);
+  opacity:.55; pointer-events:none;
+}
+#slot{ position:relative; display:inline-block; height:1em; width:.62em; }
+#d6,#d7{
+  position:absolute; left:0; top:0; line-height:1;
+  will-change:opacity,filter,transform;
+}
+#d7{ opacity:0; }
+#meas{ position:absolute; left:0; top:0; visibility:hidden; white-space:nowrap; }
+
+/* poetic micro-subtitle — crossfades through the transition */
+.subs{ position:relative; width:100%; height:2.4em; }
+.sub{
+  position:absolute; inset:0; text-align:center;
+  font:500 clamp(10px,1.35vw,15px)/2.4 var(--display);
+  letter-spacing:.46em; text-indent:.46em;
+  text-transform:uppercase;
+  color:rgba(238,244,250,.78);
+  text-shadow:0 0 18px rgba(180,220,255,.25);
+  will-change:opacity,transform;
+}
+#subB{ opacity:0; }
+
+/* ── atmosphere overlays ───────────────────────────────────────────── */
+#vignette{
+  position:absolute; inset:0; z-index:25; pointer-events:none;
+  background:radial-gradient(125% 95% at 50% 42%, transparent 55%, rgba(3,7,14,.5) 100%);
+}
+#bloom{
+  /* soft horizontal flare: a wide luminous band spanning the middle of
+     the frame that sweeps left → right through the convergence peak.
+     Narrower than the viewport-height so the blend stays cheap. */
+  position:absolute; left:-30vw; top:28%;
+  width:160vw; height:44%; z-index:40;
+  pointer-events:none; mix-blend-mode:screen;
+  opacity:0; visibility:hidden; will-change:transform,opacity;
+  background:
+    radial-gradient(ellipse 30vw 20vh at 50% 50%,
+      rgba(255,255,255,.75) 0%,
+      rgba(190,245,255,.30) 35%,
+      rgba(150,235,255,.10) 62%,
+      transparent 80%),
+    linear-gradient(180deg,
+      transparent 0%,
+      rgba(160,240,255,.10) 50%,
+      transparent 100%);
+}
+
+/* ── glassmorphic HUD chips ────────────────────────────────────────── */
+.chip{
+  position:absolute; z-index:30; top:max(18px, env(safe-area-inset-top));
+  display:flex; align-items:center; gap:9px;
+  padding:9px 15px; border-radius:999px;
+  font:500 10px/1 var(--mono); letter-spacing:.16em;
+  color:rgba(228,238,247,.82);
+  background:rgba(9,14,26,.38);
+  border:1px solid rgba(255,255,255,.09);
+  backdrop-filter:blur(14px) saturate(150%);
+  -webkit-backdrop-filter:blur(14px) saturate(150%);
+  box-shadow:0 8px 30px rgba(0,0,0,.25);
+  white-space:nowrap;
+}
+#hudL{ left:18px; } #hudR{ right:18px; gap:12px; }
+#hudR .sep{ width:1px; height:10px; background:rgba(255,255,255,.18); }
+#pct{ min-width:4ch; text-align:right; color:rgba(190,246,230,.9); }
+.dotLive{
+  width:6px; height:6px; border-radius:50%;
+  background:#7dfabf; box-shadow:0 0 8px #7dfabf;
+  animation:pulse 2.2s ease-in-out infinite;
+}
+@keyframes pulse{ 0%,100%{opacity:1} 50%{opacity:.35} }
+
+/* ── control dock ──────────────────────────────────────────────────── */
+#dock{
+  position:absolute; z-index:32;
+  left:50%; bottom:max(20px, env(safe-area-inset-bottom));
+  transform:translateX(-50%);
+  display:flex; align-items:center; gap:14px; flex-wrap:wrap; justify-content:center;
+  max-width:calc(100vw - 24px);
+  padding:11px 16px; border-radius:20px;
+  background:rgba(9,14,26,.42);
+  border:1px solid rgba(255,255,255,.10);
+  backdrop-filter:blur(18px) saturate(150%);
+  -webkit-backdrop-filter:blur(18px) saturate(150%);
+  box-shadow:0 14px 44px rgba(0,0,0,.35);
+}
+.dbtn{
+  width:38px; height:38px; border-radius:50%;
+  display:grid; place-items:center;
+  background:rgba(255,255,255,.06);
+  border:1px solid rgba(255,255,255,.12);
+  color:#eaf4f2; cursor:pointer;
+  transition:background .2s, transform .2s, border-color .2s;
+}
+.dbtn:hover{ background:rgba(255,255,255,.13); transform:translateY(-1px); border-color:rgba(190,250,235,.35); }
+.dbtn:active{ transform:scale(.94); }
+.dbtn svg{ width:15px; height:15px; }
+.dbtn:focus-visible{ outline:2px solid rgba(150,240,255,.6); outline-offset:2px; }
+.dsep{ width:1px; height:22px; background:rgba(255,255,255,.14); }
+
+#scrub{
+  -webkit-appearance:none; appearance:none;
+  width:clamp(150px,26vw,320px); height:4px;
+  border-radius:4px;
+  background:rgba(255,255,255,.13);       /* JS paints the filled track  */
+  cursor:pointer;
+}
+#scrub::-webkit-slider-thumb{
+  -webkit-appearance:none; width:14px; height:14px; border-radius:50%;
+  background:#fff; border:2px solid rgba(120,240,220,.9);
+  box-shadow:0 0 10px rgba(140,250,225,.7); cursor:grab;
+}
+#scrub:active::-webkit-slider-thumb{ cursor:grabbing; }
+#scrub::-moz-range-thumb{
+  width:14px; height:14px; border-radius:50%;
+  background:#fff; border:2px solid rgba(120,240,220,.9);
+  box-shadow:0 0 10px rgba(140,250,225,.7); cursor:grab;
+}
+#scrub::-moz-range-track{ background:transparent; }
+#scrub:focus-visible{ outline:2px solid rgba(150,240,255,.5); outline-offset:4px; border-radius:6px; }
+
+.dmono{ font:500 10px/1 var(--mono); letter-spacing:.14em; color:rgba(228,238,247,.85); }
+#readout{ min-width:4ch; text-align:right; color:rgba(190,246,230,.95); }
+#phase{ display:flex; align-items:center; gap:8px; min-width:24ch; }
+#phaseDot{
+  width:7px; height:7px; border-radius:50%;
+  background:#e8a54b; box-shadow:0 0 9px rgba(232,165,75,.85);
+  transition:background .3s, box-shadow .3s;
+}
+
+@media (max-width:640px){
+  #phase{ display:none; }
+  #hudL .opt{ display:none; }
+}
+@media (prefers-reduced-motion: reduce){
+  .dotLive{ animation:none; }
+  .win{ animation:none; opacity:.8; }
+}
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- ═══ LAYER 1 · dynamic sky canvas ═══ -->
+  <canvas id="sky" aria-hidden="true"></canvas>
+
+  <!-- ═══ LAYER 2 · far ridge (parallax depth 1) ═══ -->
+  <svg id="mFar" class="ridge" viewBox="0 0 1440 624" preserveAspectRatio="none" aria-hidden="true">
+    <path class="body" d="M0,436 C90,430 180,428 280,424 C340,422 400,432 480,438 C540,380 570,310 640,294 C720,300 780,370 850,420 C920,445 1050,430 1150,440 C1230,450 1340,384 1440,376 L1440,624 L0,624 Z"/>
+    <path class="rim"  d="M0,436 C90,430 180,428 280,424 C340,422 400,432 480,438 C540,380 570,310 640,294 C720,300 780,370 850,420 C920,445 1050,430 1150,440 C1230,450 1340,384 1440,376"/>
+  </svg>
+
+  <!-- ═══ LAYER 3 · mid ridge + eco-architecture silhouettes ═══ -->
+  <svg id="mMid" class="ridge" viewBox="0 0 1440 624" preserveAspectRatio="none" aria-hidden="true">
+    <path class="body" d="M0,492 C150,470 260,432 380,444 C500,456 560,412 700,408 C830,404 900,440 1020,436 C1140,432 1210,398 1330,414 C1380,421 1420,430 1440,426 L1440,624 L0,624 Z"/>
+    <path class="rim"  d="M0,492 C150,470 260,432 380,444 C500,456 560,412 700,408 C830,404 900,440 1020,436 C1140,432 1210,398 1330,414 C1380,421 1420,430 1440,426"/>
+
+    <!-- solarpunk architecture: towers + skybridges (left), geodesic dome (right).
+         Outlines use pathLength=100 so JS can "draw" them with dashoffset. -->
+    <g id="archi">
+      <path class="abody" d="M262,446 L262,330 Q262,312 276,312 Q290,312 290,330 L290,446 Z"/>
+      <path class="abody" d="M330,446 L330,298 Q330,282 343,282 Q356,282 356,298 L356,446 Z"/>
+      <path class="abody" d="M418,446 L418,344 Q418,330 429,330 Q440,330 440,344 L440,446 Z"/>
+      <path class="draw" pathLength="100" data-s="0.40" data-d="0.30" d="M291,354 L329,354"/>
+      <path class="draw" pathLength="100" data-s="0.44" data-d="0.30" d="M357,342 L417,342"/>
+      <path class="draw" pathLength="100" data-s="0.48" data-d="0.30" d="M343,282 L343,258"/>
+      <circle class="win" cx="343" cy="255" r="2.2" style="animation-delay:-.3s"/>
+      <circle class="win" cx="276" cy="352" r="2"   style="animation-delay:-1.1s"/>
+      <circle class="win" cx="343" cy="368" r="2"   style="animation-delay:-1.9s"/>
+      <circle class="win" cx="429" cy="352" r="2"   style="animation-delay:-2.6s"/>
+
+      <path class="abody" d="M988,442 L988,410 C988,352 1044,328 1084,328 C1124,328 1180,352 1180,410 L1180,442 Z"/>
+      <path class="abody" d="M934,444 Q956,410 978,444 Z"/>
+      <path class="abody" d="M1194,444 Q1216,412 1238,444 Z"/>
+      <path class="draw" pathLength="100" data-s="0.52" data-d="0.30" d="M1084,328 L1084,442"/>
+      <path class="draw" pathLength="100" data-s="0.56" data-d="0.30" d="M1016,402 L1084,340 L1152,402"/>
+      <path class="draw" pathLength="100" data-s="0.60" data-d="0.30" d="M1084,328 L1084,300"/>
+      <circle class="win" cx="1084" cy="297" r="2.4" style="animation-delay:-.7s"/>
+      <circle class="win" cx="1046" cy="398" r="2"   style="animation-delay:-1.5s"/>
+      <circle class="win" cx="1084" cy="404" r="2"   style="animation-delay:-2.2s"/>
+      <circle class="win" cx="1122" cy="398" r="2"   style="animation-delay:-.9s"/>
+      <circle class="win" cx="956"  cy="432" r="1.8" style="animation-delay:-1.7s"/>
+      <circle class="win" cx="1216" cy="434" r="1.8" style="animation-delay:-2.4s"/>
+    </g>
+  </svg>
+
+  <!-- ═══ LAYER 4 · near hills, swaying trees, terrain veins ═══ -->
+  <svg id="mNear" class="ridge" viewBox="0 0 1440 624" preserveAspectRatio="none" aria-hidden="true">
+    <path class="body" d="M0,560 C170,540 300,556 430,542 C560,528 640,552 770,540 C900,528 980,552 1110,538 C1240,524 1350,548 1440,536 L1440,624 L0,624 Z"/>
+
+    <!-- bioluminescent veins drawing themselves across the terrain -->
+    <path class="draw halo terrvein" pathLength="100" data-s="0.26" data-d="0.34"
+          d="M30,586 C200,562 350,580 520,560 C700,538 860,562 1010,546 C1180,530 1310,554 1430,544"/>
+    <path class="draw terrvein" pathLength="100" data-s="0.26" data-d="0.34"
+          d="M30,586 C200,562 350,580 520,560 C700,538 860,562 1010,546 C1180,530 1310,554 1430,544"/>
+    <path class="draw halo terrvein" pathLength="100" data-s="0.40" data-d="0.30"
+          d="M110,602 C290,578 460,596 640,574 C820,554 1000,578 1160,562 C1290,550 1390,568 1440,558"/>
+    <path class="draw terrvein" pathLength="100" data-s="0.40" data-d="0.30"
+          d="M110,602 C290,578 460,596 640,574 C820,554 1000,578 1160,562 C1290,550 1390,568 1440,558"/>
+
+    <!-- stylized trees · inner .sway group rotates around its (0,0) base -->
+    <g class="tree" transform="translate(150,556) scale(1.02)"><g class="sway">
+      <path class="trunkp" d="M-3.5,0 C-3,-30 -7,-58 -3,-88 L3,-88 C6,-58 4,-30 3.5,0 Z"/>
+      <ellipse class="c1" cx="0"   cy="-99"  rx="37" ry="21"/>
+      <ellipse class="c2" cx="-25" cy="-82"  rx="26" ry="16"/>
+      <ellipse class="c2" cx="24"  cy="-84"  rx="24" ry="15"/>
+      <ellipse class="c2" cx="-8"  cy="-113" rx="20" ry="13"/>
+      <g class="dlights">
+        <circle cx="-15" cy="-97"  r="1.8"/><circle cx="11" cy="-105" r="1.8"/>
+        <circle cx="29"  cy="-86"  r="1.6"/><circle cx="-31" cy="-79" r="1.6"/>
+        <circle cx="2"   cy="-88"  r="1.8"/><circle cx="-3"  cy="-116" r="1.5"/>
+      </g>
+    </g></g>
+    <g class="tree" transform="translate(238,560) scale(0.66)"><g class="sway">
+      <path class="trunkp" d="M-3.5,0 C-3,-30 -7,-58 -3,-88 L3,-88 C6,-58 4,-30 3.5,0 Z"/>
+      <ellipse class="c1" cx="0"   cy="-99"  rx="37" ry="21"/>
+      <ellipse class="c2" cx="-25" cy="-82"  rx="26" ry="16"/>
+      <ellipse class="c2" cx="24"  cy="-84"  rx="24" ry="15"/>
+      <ellipse class="c2" cx="-8"  cy="-113" rx="20" ry="13"/>
+      <g class="dlights">
+        <circle cx="-15" cy="-97"  r="1.8"/><circle cx="11" cy="-105" r="1.8"/>
+        <circle cx="2"   cy="-88"  r="1.8"/>
+      </g>
+    </g></g>
+    <g class="tree" transform="translate(1254,556) scale(1.12)"><g class="sway">
+      <path class="trunkp" d="M-3.5,0 C-3,-30 -7,-58 -3,-88 L3,-88 C6,-58 4,-30 3.5,0 Z"/>
+      <ellipse class="c1" cx="0"   cy="-99"  rx="37" ry="21"/>
+      <ellipse class="c2" cx="-25" cy="-82"  rx="26" ry="16"/>
+      <ellipse class="c2" cx="24"  cy="-84"  rx="24" ry="15"/>
+      <ellipse class="c2" cx="-8"  cy="-113" rx="20" ry="13"/>
+      <g class="dlights">
+        <circle cx="-15" cy="-97"  r="1.8"/><circle cx="11" cy="-105" r="1.8"/>
+        <circle cx="29"  cy="-86"  r="1.6"/><circle cx="-31" cy="-79" r="1.6"/>
+        <circle cx="2"   cy="-88"  r="1.8"/><circle cx="-3"  cy="-116" r="1.5"/>
+      </g>
+    </g></g>
+    <g class="tree" transform="translate(1336,558) scale(0.58)"><g class="sway">
+      <path class="trunkp" d="M-3.5,0 C-3,-30 -7,-58 -3,-88 L3,-88 C6,-58 4,-30 3.5,0 Z"/>
+      <ellipse class="c1" cx="0"   cy="-99"  rx="37" ry="21"/>
+      <ellipse class="c2" cx="-25" cy="-82"  rx="26" ry="16"/>
+      <ellipse class="c2" cx="24"  cy="-84"  rx="24" ry="15"/>
+      <g class="dlights">
+        <circle cx="-15" cy="-97"  r="1.8"/><circle cx="2" cy="-88" r="1.8"/>
+      </g>
+    </g></g>
+  </svg>
+
+  <!-- ═══ LAYER 5 · water reflections ═══ -->
+  <canvas id="water" aria-hidden="true"></canvas>
+
+  <!-- ═══ LAYER 6 · botanical roots → fiber-optic circuits (corners) ═══
+       authored once inside #vineL's defs; #vineR mirrors it via <use>,
+       so both corners animate their shared paths in perfect symmetry. -->
+  <svg id="vineL" viewBox="0 0 360 440" aria-hidden="true">
+    <defs>
+      <g id="vineArt">
+        <!-- organic: mossy stem, curling branches, leaves -->
+        <g class="organic">
+          <path class="stem"    d="M28,440 C50,388 22,344 52,300 C82,256 44,212 74,168 C96,134 70,96 92,58"/>
+          <path class="stem s2" d="M52,300 C30,286 22,262 40,246"/>
+          <path class="stem s2" d="M74,168 C56,158 52,138 66,124"/>
+          <path id="leafP" d="M0,0 C6,-4 13,-3 17,2 C12,7 5,7 0,0 Z"/>
+          <use href="#leafP" class="leaf" transform="translate(46,382) rotate(-42)  scale(1.5)"/>
+          <use href="#leafP" class="leaf" transform="translate(34,342) rotate(-140) scale(1.2)"/>
+          <use href="#leafP" class="leaf" transform="translate(62,296) rotate(-28)  scale(1.6)"/>
+          <use href="#leafP" class="leaf" transform="translate(55,244) rotate(-150) scale(1.15)"/>
+          <use href="#leafP" class="leaf" transform="translate(80,196) rotate(-34)  scale(1.45)"/>
+          <use href="#leafP" class="leaf" transform="translate(66,148) rotate(-145) scale(1.1)"/>
+          <use href="#leafP" class="leaf" transform="translate(90,86)  rotate(-48)  scale(1.3)"/>
+        </g>
+        <!-- technology: angular fiber-optic veins + data nodes -->
+        <g id="circuitG">
+          <g class="veinG" data-s="0.16">
+            <path class="vein draw halo" pathLength="100" data-s="0.16" data-d="0.42"
+                  d="M28,440 L54,384 L34,332 L58,272 L44,214 L70,152 L58,100 L80,58"/>
+            <path class="vein draw" pathLength="100" data-s="0.16" data-d="0.42"
+                  d="M28,440 L54,384 L34,332 L58,272 L44,214 L70,152 L58,100 L80,58"/>
+            <circle class="vnode" cx="54" cy="384" r="2.4"/>
+            <circle class="vnode" cx="34" cy="332" r="2.4"/>
+            <circle class="vnode" cx="58" cy="272" r="2.4"/>
+            <circle class="vnode" cx="44" cy="214" r="2.4"/>
+            <circle class="vnode" cx="70" cy="152" r="2.4"/>
+            <circle class="vnode" cx="58" cy="100" r="2.4"/>
+            <circle class="vnode" cx="80" cy="58"  r="3"/>
+          </g>
+          <g class="veinG" data-s="0.30">
+            <path class="vein draw halo" pathLength="100" data-s="0.30" data-d="0.42" d="M54,384 L86,362 L96,326"/>
+            <path class="vein draw" pathLength="100" data-s="0.30" data-d="0.42" d="M54,384 L86,362 L96,326"/>
+            <circle class="vnode" cx="96" cy="326" r="2.2"/>
+          </g>
+          <g class="veinG" data-s="0.42">
+            <path class="vein draw halo" pathLength="100" data-s="0.42" data-d="0.42" d="M58,272 L92,252 L88,212"/>
+            <path class="vein draw" pathLength="100" data-s="0.42" data-d="0.42" d="M58,272 L92,252 L88,212"/>
+            <circle class="vnode" cx="92" cy="252" r="2.2"/>
+            <circle class="vnode" cx="88" cy="212" r="2.6"/>
+          </g>
+        </g>
+      </g>
+    </defs>
+    <use href="#vineArt"/>
+  </svg>
+  <svg id="vineR" viewBox="0 0 360 440" aria-hidden="true">
+    <use href="#vineArt" transform="translate(360,0) scale(-1,1)"/>
+  </svg>
+
+  <!-- ═══ LAYER 10 · hero typography ═══ -->
+  <div id="heroWrap">
+    <div id="hero">
+      <h1 id="year" aria-label="2026, becoming 2027">
+        <span id="yearGlow" aria-hidden="true"></span><span id="stem">202</span><span id="slot" aria-hidden="true"><span id="d6">6</span><span id="d7">7</span></span><span id="meas" aria-hidden="true">6</span>
+      </h1>
+      <div class="subs">
+        <p class="sub" id="subA">Rooted in what we built</p>
+        <p class="sub" id="subB">Growing into what&rsquo;s next</p>
+        <p class="sub" id="subB">From me to you BELI</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ LAYER 20 · fireflies / constellations / glyph particles ═══ -->
+  <canvas id="fx" aria-hidden="true"></canvas>
+
+  <!-- ═══ LAYERS 25-40 · vignette, HUD, bloom, dock ═══ -->
+  <div id="vignette" aria-hidden="true"></div>
+
+  <div class="chip" id="hudL">
+    <span class="dotLive" aria-hidden="true"></span>
+    <span>2026 &rarr; 2027</span>
+    <span class="opt">&middot; NEW YEAR SEQUENCE</span>
+  </div>
+  <div class="chip" id="hudR">
+    <span id="clock">--:--:--</span>
+    <span class="sep" aria-hidden="true"></span>
+    <span id="pct">000%</span>
+  </div>
+
+  <div id="bloom" aria-hidden="true"></div>
+
+  <div id="dock">
+    <button class="dbtn" id="btnPlay" aria-label="Play transition">
+      <svg id="icPlay" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6L19 12z"/></svg>
+      <svg id="icPause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="display:none"><path d="M7 5h3.4v14H7zM13.6 5H17v14h-3.6z"/></svg>
+    </button>
+    <button class="dbtn" id="btnReplay" aria-label="Replay transition">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3.6 12a8.4 8.4 0 1 0 2.4-5.9"/>
+        <path d="M6 2.6V6.2h3.6"/>
+      </svg>
+    </button>
+    <div class="dsep" aria-hidden="true"></div>
+    <input id="scrub" type="range" min="0" max="1000" step="1" value="0"
+           aria-label="Timeline scrubber between 2026 and 2027">
+    <div class="dsep" aria-hidden="true"></div>
+    <span class="dmono" id="readout">0%</span>
+    <span class="dmono" id="phase">
+      <span id="phaseDot" aria-hidden="true"></span>
+      <span id="phaseTxt">2026 &bull; TWILIGHT</span>
+    </span>
+  </div>
+
+</div>
+
+<noscript><style>body{opacity:1}</style>This experience needs JavaScript to breathe.</noscript>
+
+<script>
+(() => {
+'use strict';
+
+/* ══════════════════════════════════════════════════════════════════
+   1 · HELPERS & EASING
+   ══════════════════════════════════════════════════════════════════ */
+const $  = id => document.getElementById(id);
+const TAU = Math.PI * 2;
+const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+const clamp   = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp    = (a, b, t) => a + (b - a) * t;
+/* hermite smoothstep — buttery s-curve between two edges */
+const smooth  = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+/* macro easing for the big world shifts */
+const easeInOutCubic = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+/* fast-out settling for particles & celestial bodies */
+const easeOutCubic = x => 1 - Math.pow(1 - x, 3);
+const easeOutExpo  = x => x >= 1 ? 1 : 1 - Math.pow(2, -10 * x);
+/* analytic inverse of easeInOutCubic (bisection) so the scrubber and
+   the playback clock share one truth — scrubbing backwards is flawless */
+const invEase = p => {
+  if (p >= 1) return 1;                        // exact endpoints — bisection
+  if (p <= 0) return 0;                        // would otherwise strand at 1-ε
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 28; i++){
+    const mid = (lo + hi) / 2;
+    if (easeInOutCubic(mid) < p) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2;
+};
+const mix  = (c1, c2, t) => [ (lerp(c1[0], c2[0], t)) | 0, (lerp(c1[1], c2[1], t)) | 0, (lerp(c1[2], c2[2], t)) | 0 ];
+const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const rgb  = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+const scale3 = (c, k) => [ (c[0] * k) | 0, (c[1] * k) | 0, (c[2] * k) | 0 ];
+const shuffle = a => {
+  for (let i = a.length - 1; i > 0; i--){
+    const j = (Math.random() * (i + 1)) | 0;
+    const t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+};
+
+/* ══════════════════════════════════════════════════════════════════
+   2 · PALETTES  (2026 twilight ⇄ 2027 solarpunk dawn)
+   ══════════════════════════════════════════════════════════════════ */
+const SKY_STOPS = [0, 0.42, 0.68, 0.88, 1];
+const PAL = {
+  sky26: [[13,15,38],[27,28,66],[64,44,92],[150,86,76],[236,166,98]],   // indigo→violet→amber
+  sky27: [[10,48,66],[16,102,106],[42,164,136],[152,230,196],[255,232,168]], // teal→emerald→gold
+  mFar:   [[59,68,112],[45,125,127]],
+  mMid:   [[38,61,82],[27,97,88]],
+  mNear:  [[26,51,57],[16,63,67]],
+  rim26:  [226,238,252], rim27: [200,255,238],
+  canopy: [[22,58,48],[15,77,60]],  canopy2: [[27,69,55],[19,92,70]],
+  trunk:  [[35,31,46],[16,53,48]],  arch:    [[10,32,38],[10,48,46]],
+  stem:   [[87,117,95],[70,140,120]], leaf: [[46,85,70],[38,110,86]],
+  lightdot: [[255,217,142],[178,247,230]],
+  yearInk: [[242,234,217],[255,255,255]],
+  glowA:   [[232,165,75],[110,240,255]],   // typography glow amber → cyan
+};
+const FLY_A = [255,205,120], FLY_B = [150,246,228];
+
+/* ══════════════════════════════════════════════════════════════════
+   3 · STATE  — everything derives from one normalized `progress`
+   ══════════════════════════════════════════════════════════════════ */
+const DUR = 8000;                 // the 8-second transition sequence
+const HORIZON = 0.78;             // waterline as a fraction of viewport height
+const S = {
+  progress: 0,                    // 0 = pure 2026 · 1 = pure 2027
+  playT: 0, playing: false,       // linear clock behind the eased progress
+  time: 0, last: 0,               // ambient time (twinkle, drift, sway)
+  mx: 0, my: 0, smx: 0, smy: 0,   // raw / smoothed mouse (-1..1)
+  px: -9999, py: -9999, hasPtr: false,
+  scrubbing: false, wasPlaying: false,
+  rm: matchMedia('(prefers-reduced-motion: reduce)').matches,
+};
+let W = 0, H = 0, horizonY = 0, waterH = 0;
+const heroPar = { x: 0, y: 0 };   // live parallax offset of the hero block
+const skyState = { moonX: 0, moonA: 0, sunX: 0, sunY: 0, sunA: 0 };
+
+/* ══════════════════════════════════════════════════════════════════
+   4 · DOM REFS
+   ══════════════════════════════════════════════════════════════════ */
+const E = {
+  sky: $('sky'), water: $('water'), fx: $('fx'),
+  mFar: $('mFar'), mMid: $('mMid'), mNear: $('mNear'),
+  vineL: $('vineL'), vineR: $('vineR'),
+  hero: $('hero'), year: $('year'), yearGlow: $('yearGlow'),
+  slot: $('slot'), d6: $('d6'), d7: $('d7'), meas: $('meas'),
+  subA: $('subA'), subB: $('subB'),
+  bloom: $('bloom'), hudPct: $('pct'), clock: $('clock'),
+  btnPlay: $('btnPlay'), icPlay: $('icPlay'), icPause: $('icPause'),
+  btnReplay: $('btnReplay'), scrub: $('scrub'),
+  readout: $('readout'), phaseTxt: $('phaseTxt'), phaseDot: $('phaseDot'),
+  archi: $('archi'),
+};
+const sctx = E.sky.getContext('2d');
+const wctx = E.water.getContext('2d');
+const fctx = E.fx.getContext('2d');
+
+const sways     = Array.from(document.querySelectorAll('.sway'));
+const dlights   = Array.from(document.querySelectorAll('.dlights'));
+const veinGs    = Array.from(document.querySelectorAll('.veinG'));
+const drawPaths = Array.from(document.querySelectorAll('.draw'));
+const organicG  = document.querySelector('#vineArt .organic');
+const PHASES = ['2026 \u2022 TWILIGHT', 'TRANSITION \u2022 CONVERGENCE', '2027 \u2022 HORIZON'];
+
+/* ══════════════════════════════════════════════════════════════════
+   5 · CANVAS SETUP  (devicePixelRatio-aware, capped at 2 for perf)
+   ══════════════════════════════════════════════════════════════════ */
+function fitAll(){
+  W = window.innerWidth;
+  H = window.innerHeight;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  horizonY = H * HORIZON;
+  waterH = H - horizonY;
+  for (const c of [E.sky, E.fx]){
+    c.width = Math.round(W * dpr);  c.height = Math.round(H * dpr);
+    c.style.width = W + 'px';       c.style.height = H + 'px';
+    c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  E.water.width = Math.round(W * dpr);  E.water.height = Math.round(waterH * dpr);
+  E.water.style.width = W + 'px';       E.water.style.height = waterH + 'px';
+  wctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   6 · SCENE DATA  (normalized to the viewport → resize-proof)
+   ══════════════════════════════════════════════════════════════════ */
+let stars = [], flies = [];
+const nodeCache = { pts: [], links: [] };
+
+/* constellation clusters — hexagon, double-triangle, data arc, diamond */
+const CL = [
+  { cx: 0.20, cy: 0.24, r: 0.060, type: 'hex'  },
+  { cx: 0.82, cy: 0.20, r: 0.052, type: 'tri'  },
+  { cx: 0.09, cy: 0.50, r: 0.085, type: 'arc'  },
+  { cx: 0.63, cy: 0.12, r: 0.034, type: 'quad' },
+];
+function computeNodes(){
+  const pts = [], links = [];
+  for (const cl of CL){
+    const base = pts.length;
+    const cx = cl.cx * W, cy = cl.cy * H, R = cl.r * W;
+    const push = (ang, rr) => pts.push({ x: cx + Math.cos(ang) * rr, y: cy + Math.sin(ang) * rr * 0.62 });
+    if (cl.type === 'hex'){
+      for (let i = 0; i < 6; i++) push(i * TAU / 6 - TAU / 12, R);
+      pts.push({ x: cx, y: cy });
+      for (let i = 0; i < 6; i++){ links.push([base + i, base + (i + 1) % 6]); links.push([base + 6, base + i]); }
+    } else if (cl.type === 'tri'){
+      for (let i = 0; i < 3; i++) push(-Math.PI / 2 + i * TAU / 3, R);
+      for (let i = 0; i < 3; i++) push(-Math.PI / 2 + Math.PI / 3 + i * TAU / 3, R * 0.42);
+      for (let i = 0; i < 3; i++){
+        links.push([base + i, base + (i + 1) % 3]);
+        links.push([base + 3 + i, base + 3 + (i + 1) % 3]);
+        links.push([base + i, base + 3 + i]);
+      }
+    } else if (cl.type === 'arc'){
+      for (let i = 0; i < 5; i++) push((-70 + i * 25) * Math.PI / 180, R);
+      for (let i = 0; i < 4; i++) links.push([base + i, base + i + 1]);
+      links.push([base, base + 4]);
+    } else {
+      for (let i = 0; i < 4; i++) push(Math.PI / 4 + i * Math.PI / 2, R);
+      for (let i = 0; i < 4; i++) links.push([base + i, base + (i + 1) % 4]);
+    }
+  }
+  nodeCache.pts = pts; nodeCache.links = links;
+}
+function buildStars(){
+  const n = W < 720 ? 90 : 150;
+  stars = [];
+  for (let i = 0; i < n; i++){
+    stars.push({
+      x: Math.random(), y: Math.random() * 0.75,
+      r: 0.4 + Math.random() * 1.2,
+      tw: Math.random() * TAU, sp: 0.4 + Math.random() * 1.6,
+      node: Math.random() < 0.2,       // some stars become cyan data-nodes
+    });
+  }
+}
+function buildFlies(){
+  const n = S.rm ? 40 : (W < 720 ? 55 : 90);
+  const NP = nodeCache.pts.length || 1;
+  flies = [];
+  for (let i = 0; i < n; i++){
+    flies.push({
+      ax: Math.random(), ay: 0.03 + Math.random() * 0.66,
+      ph: Math.random() * TAU, ph2: Math.random() * TAU,
+      wr: 10 + Math.random() * 30,           // organic wander radius
+      sp: 0.25 + Math.random() * 0.6,        // wander speed
+      node: i % NP,                           // constellation destination
+      orb: 3 + Math.random() * 9,             // orbit radius around node
+      osp: 0.7 + Math.random() * 1.5,         // orbit speed
+      sz: 1.1 + Math.random() * 1.5,
+      cmix: Math.random(),                    // per-fly colour jitter
+    });
+  }
+}
+/* floating light orbs of 2027 */
+const orbs = [
+  { fx: 0.13, fy: 0.30, r: 5, _x: 0, _a: 0 },
+  { fx: 0.30, fy: 0.55, r: 7, _x: 0, _a: 0 },
+  { fx: 0.52, fy: 0.22, r: 6, _x: 0, _a: 0 },
+  { fx: 0.70, fy: 0.48, r: 8, _x: 0, _a: 0 },
+  { fx: 0.86, fy: 0.38, r: 6, _x: 0, _a: 0 },
+];
+/* water shimmer streaks + expanding ripple rings */
+const rip = [];
+for (let i = 0; i < 30; i++){
+  rip.push({ x: Math.random(), y: Math.random(), len: 0.02 + Math.random() * 0.07,
+             sp: 6 + Math.random() * 16, tw: Math.random() * TAU, a: 0.03 + Math.random() * 0.055 });
+}
+const rings = [{ x: 0.28, y: 0.45, ph: 0 }, { x: 0.66, y: 0.6, ph: 0.33 }, { x: 0.47, y: 0.3, ph: 0.66 }];
+
+/* ══════════════════════════════════════════════════════════════════
+   7 · GLYPH SYSTEM  — "6" dissolves into particles / leaves / sparks,
+       then re-crystallizes as a crisp "7". The DOM keeps razor-sharp
+       text at rest; the canvas owns the mid-morph choreography.
+   ══════════════════════════════════════════════════════════════════ */
+const glyph = { pts: [], built: false, yearCX: 0, yearW: 0, off: null };
+
+function buildGlyph(){
+  /* measure with the hero at its base position (no parallax offset) */
+  const prevT = E.hero.style.transform;
+  E.hero.style.transform = '';
+
+  const cs = getComputedStyle(E.year);
+  const F = parseFloat(cs.fontSize) || 120;
+  const fontStr = `${cs.fontWeight} ${F}px ${cs.fontFamily}`;
+
+  /* slot width = widest digit, so the layout never shifts mid-morph */
+  E.meas.textContent = '6'; const w6 = E.meas.getBoundingClientRect().width;
+  E.meas.textContent = '7'; const w7 = E.meas.getBoundingClientRect().width;
+  E.slot.style.width = Math.max(w6, w7) + 'px';
+
+  /* font metrics from the same engine that renders the canvas digits —
+     used to seat the absolutely-positioned spans on the real baseline */
+  const off = glyph.off || (glyph.off = document.createElement('canvas'));
+  const octx = off.getContext('2d', { willReadFrequently: true });
+  octx.font = fontStr;
+  const met = octx.measureText('6');
+  const A = met.fontBoundingBoxAscent  || F * 0.8;   // ascent above baseline
+  const D = met.fontBoundingBoxDescent || F * 0.2;   // descent below
+  /* seat the slot exactly like a real glyph's em-box:
+     height = ascent+descent, lowered by the descent, line-height zero-leading */
+  E.slot.style.height = (A + D) + 'px';
+  E.slot.style.verticalAlign = `-${D}px`;
+  E.d6.style.lineHeight = E.d7.style.lineHeight = (A + D) + 'px';
+
+  const r6 = E.d6.getBoundingClientRect();
+  const r7 = E.d7.getBoundingClientRect();
+  const yr = E.year.getBoundingClientRect();
+  glyph.yearCX = yr.left + yr.width / 2;
+  glyph.yearW = yr.width;
+
+  /* rasterize both glyphs and harvest candidate pixels */
+  function sample(ch){
+    const size = Math.max(64, Math.ceil(F * 1.4));
+    off.width = size; off.height = size;               // resets ctx state
+    octx.font = fontStr;
+    octx.textAlign = 'left'; octx.textBaseline = 'alphabetic';
+    const x0 = Math.round(F * 0.2), y0 = Math.round(F * 1.12);
+    octx.fillStyle = '#fff';
+    octx.fillText(ch, x0, y0);
+    const data = octx.getImageData(0, 0, size, size).data;
+    const pts = [];
+    const step = Math.max(2, Math.round(F / 115));
+    for (let yy = 0; yy < size; yy += step){
+      for (let xx = 0; xx < size; xx += step){
+        if (data[(yy * size + xx) * 4 + 3] > 128){
+          pts.push([xx + (Math.random() - 0.5) * step * 0.9,
+                    yy + (Math.random() - 0.5) * step * 0.9]);
+        }
+      }
+    }
+    return { pts, x0, y0 };
+  }
+  const s6 = sample('6'), s7 = sample('7');
+  if (!s6.pts.length || !s7.pts.length){ glyph.built = false; E.hero.style.transform = prevT; return; }
+  shuffle(s6.pts); shuffle(s7.pts);
+
+  /* map raster-space pixels → screen space through the span baselines */
+  const map = (s, r) => {
+    const baseline = r.top + (A + D - (A + D)) / 2 + A;   // zero leading → top + ascent
+    return {
+      x: px => r.left + (px - s.x0),
+      y: py => baseline - (s.y0 - py),
+    };
+  };
+  const m6 = map(s6, r6), m7 = map(s7, r7);
+
+  const targetN = S.rm ? 200 : (W < 720 ? 300 : 480);
+  const N = Math.min(targetN, Math.max(s6.pts.length, s7.pts.length));
+  glyph.pts = [];
+  for (let i = 0; i < N; i++){
+    const a6 = s6.pts[i % s6.pts.length];
+    const a7 = s7.pts[i % s7.pts.length];
+    glyph.pts.push({
+      x6: m6.x(a6[0]), y6: m6.y(a6[1]),
+      x7: m7.x(a7[0]), y7: m7.y(a7[1]),
+      delay: Math.random(),                    // staggered dissolve/arrival
+      ang: Math.random() * TAU,                // scatter direction
+      mag: 14 + Math.random() * 46,            // scatter magnitude
+      size: 0.9 + Math.random() * 1.4,
+      leaf: i % 6 === 0,                       // every 6th particle is a leaf
+      tw: Math.random() * TAU, spin: Math.random() * TAU,
+    });
+  }
+  /* reusable bucket index lists for the batched renderer */
+  const NB = 8;                                 // spark colour buckets
+  glyph.buckets = [];
+  for (let b = 0; b < NB; b++) glyph.buckets.push([]);
+  glyph.leafBuckets = [[], [], [], []];
+  glyph.built = true;
+  E.hero.style.transform = prevT;              // restore before paint
+}
+
+/* Batched particle choreography — a pure function of (mRaw, time), so
+   scrubbing backwards replays the dissolve perfectly in reverse.
+   Particles are grouped into colour buckets (amber→cyan across the
+   morph) and each bucket is a single path + fill: ~30 rasterization
+   passes per frame instead of ~1000, with the same luminous look. */
+function drawGlyph(p, t, mRaw, c){
+  if (!glyph.built) return;
+  if (mRaw <= 0 || mRaw >= 1) return;          // DOM owns the crisp states
+  const aIn  = smooth(0.06, 0.26, mRaw);
+  const aOut = 1 - smooth(0.70, 0.92, mRaw);
+  if (aIn <= 0.002 || aOut <= 0.002) return;
+
+  const NB = glyph.buckets.length;
+  const LX = glyph.leafBuckets;
+  for (let b = 0; b < NB; b++) glyph.buckets[b].length = 0;
+  for (let b = 0; b < LX.length; b++) LX[b].length = 0;
+  const px = heroPar.x, py = heroPar.y;
+
+  /* pass 1 — advance every particle, sort into buckets */
+  for (const gp of glyph.pts){
+    const mi = clamp01((mRaw - gp.delay * 0.35) / 0.65);
+    const e = easeInOutCubic(mi);
+    let x = lerp(gp.x6, gp.x7, e) + px;
+    let y = lerp(gp.y6, gp.y7, e) + py;
+    /* dissolve burst — peaks exactly while the particle is mid-flight */
+    const sc = Math.pow(Math.sin(Math.PI * mi), 1.4);
+    if (sc > 0.001){
+      x += Math.cos(gp.ang) * gp.mag * sc + Math.sin(t * 2.2 + gp.tw) * 9 * sc;
+      y += Math.sin(gp.ang) * gp.mag * 0.8 * sc + Math.cos(t * 1.8 + gp.tw) * 7 * sc;
+    }
+    gp._x = x; gp._y = y; gp._sc = sc;
+    if (gp.leaf) LX[Math.min(LX.length - 1, (mi * LX.length) | 0)].push(gp);
+    else         glyph.buckets[Math.min(NB - 1, (mi * NB) | 0)].push(gp);
+  }
+
+  /* pass 2 — one batched fill per bucket (halo), then cores */
+  const settleA = 0.55, settleB = 0.45;
+  for (let b = 0; b < NB; b++){
+    const list = glyph.buckets[b];
+    if (!list.length) continue;
+    const miC = (b + 0.5) / NB;                       // bucket colour phase
+    const col = mix([255,198,110], [150,244,232], miC);
+    const settle = settleA + settleB * easeOutExpo(miC);
+    const shim = 0.7 + 0.3 * Math.sin(t * 8 + b * 1.1); // per-bucket shimmer
+    const a = aIn * aOut * shim * settle;
+    if (a <= 0.01) continue;
+    c.fillStyle = rgba(col, 1);
+    c.globalAlpha = a * 0.22;                         // soft halo pass
+    c.beginPath();
+    for (const gp of list){
+      const r = gp.size * 2.6;
+      c.moveTo(gp._x + r, gp._y);                    // jump, no chord
+      c.arc(gp._x, gp._y, r, 0, TAU);
+    }
+    c.fill();
+    c.globalAlpha = a;                                // luminous core pass
+    c.beginPath();
+    for (const gp of list){
+      const r = gp.size * (1 + 0.7 * gp._sc);
+      c.moveTo(gp._x + r, gp._y);
+      c.arc(gp._x, gp._y, r, 0, TAU);
+    }
+    c.fill();
+  }
+  /* leaves — batched ellipses, gold→spring-green across the morph */
+  for (let b = 0; b < LX.length; b++){
+    const list = LX[b];
+    if (!list.length) continue;
+    const miC = (b + 0.5) / LX.length;
+    const col = mix([255,214,120], [170,250,210], miC);
+    const shim = 0.7 + 0.3 * Math.sin(t * 7 + b * 1.4);
+    const a = aIn * aOut * shim * (0.5 + 0.5 * easeOutExpo(miC));
+    if (a <= 0.01) continue;
+    c.fillStyle = rgba(col, 1);
+    c.globalAlpha = a * 0.9;
+    c.beginPath();
+    for (const gp of list){
+      const rot = gp.spin + t * 2.4 * gp._sc + Math.sin(t * 3 + gp.tw) * 0.6;
+      const rx = gp.size * 2.3;
+      c.moveTo(gp._x + rx * Math.cos(rot), gp._y + rx * Math.sin(rot));
+      c.ellipse(gp._x, gp._y, rx, gp.size * 0.95, rot, 0, TAU);
+    }
+    c.fill();
+  }
+  c.globalAlpha = 1;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   8 · SKY RENDER  (gradient · grid · aurora · stars · moon · sun)
+   ══════════════════════════════════════════════════════════════════ */
+const RIB = [
+  { y: 0.26, amp: 0.045, f: 2.2, sp: 0.35, th: 40, ph: 0.0, c26: [128,108,205], c27: [110,240,225], a26: 0.05, a27: 0.30 },
+  { y: 0.19, amp: 0.038, f: 1.6, sp: 0.22, th: 32, ph: 2.1, c26: [ 96,128,195], c27: [ 90,250,175], a26: 0.04, a27: 0.26 },
+  { y: 0.40, amp: 0.055, f: 1.1, sp: 0.50, th: 46, ph: 4.2, c26: [152,102,172], c27: [255,215,150], a26: 0.03, a27: 0.17 },
+];
+const ABUF = { xs: new Float32Array(43), ys: new Float32Array(43), th: new Float32Array(43) };
+
+function drawGrid(p, t, c){
+  /* holographic grid: strongest through the convergence, faint in 2027 */
+  const g = Math.exp(-Math.pow((p - 0.5) / 0.22, 2)) * 0.38 + smooth(0.80, 1, p) * 0.05;
+  if (g < 0.005) return;
+  c.save();
+  c.strokeStyle = rgba([150, 240, 225], 1);
+  c.lineWidth = 1;
+  const drift = (t * 0.09) % 1;
+  for (let i = 1; i <= 8; i++){                // scan lines flowing to horizon
+    const f = i - drift;
+    const y = horizonY - Math.pow(f, 1.75) * H * 0.011;
+    c.globalAlpha = g * Math.max(0.08, 0.5 - i * 0.045);
+    c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke();
+  }
+  c.globalAlpha = g * 0.35;                    // verticals, gently fanning
+  for (let k = -9; k <= 9; k++){
+    const xb = W * 0.5 + k * W * 0.058;
+    const xt = W * 0.5 + k * W * 0.075;
+    c.beginPath(); c.moveTo(xb, horizonY); c.lineTo(xt, horizonY - H * 0.6); c.stroke();
+  }
+  const sw = ((t * 80) % (W * 1.5)) - W * 0.25;  // slow sweep across the sky
+  const lg = c.createLinearGradient(sw - 70, 0, sw + 70, 0);
+  lg.addColorStop(0, rgba([160, 245, 230], 0));
+  lg.addColorStop(0.5, rgba([190, 250, 238], 0.55 * g));
+  lg.addColorStop(1, rgba([160, 245, 230], 0));
+  c.fillStyle = lg;
+  c.fillRect(sw - 70, 0, 140, horizonY);
+  c.restore();
+}
+
+function drawAurora(p, t, c){
+  const e = smooth(0.12, 0.72, p);
+  c.save();
+  c.globalCompositeOperation = 'lighter';
+  const N = 42;
+  for (const r of RIB){
+    const a = lerp(r.a26, r.a27, e);
+    if (a < 0.006) continue;
+    const cy = r.y * H;
+    const amp = r.amp * H * (1 + 0.35 * Math.sin(t * r.sp * 0.6 + r.ph));
+    const col = mix(r.c26, r.c27, e);
+    const grad = c.createLinearGradient(0, cy - amp - r.th, 0, cy + amp + r.th * 1.8);
+    grad.addColorStop(0, rgba(col, 0));
+    grad.addColorStop(0.5, rgba(col, a));
+    grad.addColorStop(1, rgba(col, 0));
+    c.fillStyle = grad;
+    for (let i = 0; i <= N; i++){
+      const x = (i / N) * W;
+      ABUF.xs[i] = x;
+      ABUF.ys[i] = cy
+        + Math.sin(x / W * r.f * TAU + t * r.sp + r.ph) * amp
+        + Math.sin(x / W * r.f * 2.6 * TAU - t * r.sp * 1.6 + r.ph) * amp * 0.45;
+      ABUF.th[i] = r.th * (0.5 + 0.5 * Math.sin(x / W * 3.2 * TAU + t * r.sp * 1.8 + r.ph));
+    }
+    c.beginPath();
+    c.moveTo(ABUF.xs[0], ABUF.ys[0]);
+    for (let i = 1; i <= N; i++) c.lineTo(ABUF.xs[i], ABUF.ys[i]);
+    for (let i = N; i >= 0; i--) c.lineTo(ABUF.xs[i], ABUF.ys[i] + ABUF.th[i]);
+    c.closePath();
+    c.fill();
+  }
+  c.restore();
+}
+
+function drawStars(p, t, c){
+  const fade = 1 - 0.85 * smooth(0.25, 0.85, p);   // dawn washes the stars out
+  const nodeMix = smooth(0.5, 0.85, p);
+  const ox = S.smx * -4, oy = S.smy * -2;
+  for (const s of stars){
+    const x = s.x * W + ox, y = s.y * horizonY + oy;
+    const tw = 0.3 + 0.7 * Math.abs(Math.sin(t * s.sp + s.tw));
+    if (s.node && nodeMix > 0.01){                  // some become data-node sparks
+      const pu = 0.5 + 0.5 * Math.sin(t * 2.1 + s.tw * 3);
+      c.strokeStyle = rgba([170, 250, 236], nodeMix * (0.35 + 0.5 * pu));
+      c.lineWidth = 1;
+      const r = 2.2 + 1.6 * pu;
+      c.beginPath();
+      c.moveTo(x - r, y); c.lineTo(x + r, y);
+      c.moveTo(x, y - r); c.lineTo(x, y + r);
+      c.stroke();
+    }
+    const a = tw * fade * (s.node ? (1 - nodeMix) : 1);
+    if (a > 0.02){
+      c.globalAlpha = a;
+      c.fillStyle = '#e6eefb';
+      if (s.r < 0.9){ c.fillRect(x - 0.75, y - 0.75, 1.5, 1.5); }
+      else { c.beginPath(); c.arc(x, y, s.r * 0.75, 0, TAU); c.fill(); }
+    }
+  }
+  c.globalAlpha = 1;
+}
+
+function drawSky(p, t){
+  const c = sctx;
+  const e = easeInOutCubic(p);
+
+  /* base gradient, twilight ⇄ dawn */
+  const g = c.createLinearGradient(0, 0, 0, horizonY + 2);
+  for (let i = 0; i < SKY_STOPS.length; i++){
+    g.addColorStop(SKY_STOPS[i], rgba(mix(PAL.sky26[i], PAL.sky27[i], e), 1));
+  }
+  c.fillStyle = g;
+  c.fillRect(0, 0, W, horizonY + 2);
+  c.fillStyle = rgba(mix(PAL.sky26[0], PAL.sky27[0], e), 1);
+  c.fillRect(0, horizonY, W, H - horizonY + 1);
+
+  /* 2026 amber twilight band on the horizon */
+  const ambA = (1 - e) * 0.22;
+  if (ambA > 0.004){
+    const rg = c.createRadialGradient(W * 0.34, horizonY, 0, W * 0.34, horizonY, W * 0.46);
+    rg.addColorStop(0, rgba(PAL.sky26[4], ambA));
+    rg.addColorStop(1, rgba(PAL.sky26[4], 0));
+    c.fillStyle = rg;
+    c.fillRect(0, 0, W, horizonY + 2);
+  }
+
+  /* 2027 rising sun — shared with the water pass via skyState */
+  const sunLocal = smooth(0.32, 0.95, p);
+  const sunA = smooth(0.35, 0.70, p);
+  const sunX = W * 0.20 + S.smx * -6;
+  const sunY = horizonY + 70 - (70 + H * 0.27) * easeOutCubic(sunLocal);
+  skyState.sunX = sunX; skyState.sunY = sunY; skyState.sunA = sunA;
+  if (sunA > 0.004){
+    const rg = c.createRadialGradient(sunX, sunY, 0, sunX, sunY, W * 0.42);
+    rg.addColorStop(0, rgba([255, 232, 178], 0.45 * sunA));
+    rg.addColorStop(0.4, rgba([255, 216, 150], 0.22 * sunA));
+    rg.addColorStop(1, rgba([255, 216, 150], 0));
+    c.fillStyle = rg;
+    c.fillRect(0, 0, W, horizonY + 2);
+  }
+
+  drawGrid(p, t, c);
+  drawAurora(p, t, c);
+  drawStars(p, t, c);
+
+  /* moon — soft moonlight that sets as the future brightens */
+  const moonA = (1 - smooth(0.22, 0.62, p)) * 0.95;
+  const moonX = W * 0.16 + S.smx * -5;
+  const moonY = H * 0.20 + smooth(0.2, 0.7, p) * 40;
+  const moonR = clamp(W * 0.021, 15, 30);
+  skyState.moonX = moonX; skyState.moonA = moonA;
+  if (moonA > 0.004){
+    const rg = c.createRadialGradient(moonX, moonY, moonR * 0.6, moonX, moonY, moonR * 7);
+    rg.addColorStop(0, rgba([216, 232, 246], 0.20 * moonA));
+    rg.addColorStop(1, rgba([216, 232, 246], 0));
+    c.fillStyle = rg;
+    c.beginPath(); c.arc(moonX, moonY, moonR * 7, 0, TAU); c.fill();
+    c.globalAlpha = moonA;
+    c.fillStyle = '#eaf2fa';
+    c.beginPath(); c.arc(moonX, moonY, moonR, 0, TAU); c.fill();
+    c.fillStyle = 'rgba(186,204,222,0.55)';
+    c.beginPath(); c.arc(moonX - moonR * 0.28, moonY - moonR * 0.15, moonR * 0.22, 0, TAU); c.fill();
+    c.beginPath(); c.arc(moonX + moonR * 0.30, moonY + moonR * 0.28, moonR * 0.15, 0, TAU); c.fill();
+    c.globalAlpha = 1;
+  }
+
+  /* sun core + lens streak, additive */
+  if (sunA > 0.004){
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    const rg = c.createRadialGradient(sunX, sunY, 0, sunX, sunY, 56);
+    rg.addColorStop(0, rgba([255, 255, 255], 0.98 * sunA));
+    rg.addColorStop(0.35, rgba([255, 238, 190], 0.60 * sunA));
+    rg.addColorStop(1, rgba([255, 238, 190], 0));
+    c.fillStyle = rg;
+    c.beginPath(); c.arc(sunX, sunY, 56, 0, TAU); c.fill();
+    const lg = c.createLinearGradient(sunX - W * 0.32, 0, sunX + W * 0.32, 0);
+    lg.addColorStop(0, rgba([255, 236, 190], 0));
+    lg.addColorStop(0.5, rgba([255, 246, 214], 0.14 * sunA));
+    lg.addColorStop(1, rgba([255, 236, 190], 0));
+    c.fillStyle = lg;
+    c.fillRect(sunX - W * 0.32, sunY - 1.2, W * 0.64, 2.4);
+    c.restore();
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   9 · WATER RENDER  (mirrored sky, smeared lights, shimmer, ripples)
+   ══════════════════════════════════════════════════════════════════ */
+function smear(c, t, x, col, a, wid){
+  if (a <= 0.004) return;
+  c.fillStyle = rgba(col, 1);
+  const slices = 13;
+  for (let i = 0; i < slices; i++){
+    const k = i / (slices - 1);
+    const yy = 2 + k * (waterH - 6);
+    const ww = wid * (1 - k * 0.55);
+    const off = Math.sin(t * 1.15 + i * 1.9) * (3 + i * 2.1);
+    c.globalAlpha = a * (1 - k);
+    c.fillRect(x + off - ww / 2, yy, ww, 1.5 + k * 1.4);
+  }
+  c.globalAlpha = 1;
+}
+
+function drawWater(p, t, mRaw){
+  const c = wctx;
+  const e = easeInOutCubic(p);
+  c.clearRect(0, 0, W, waterH);
+
+  /* mirrored, deepened sky */
+  const g = c.createLinearGradient(0, 0, 0, waterH);
+  g.addColorStop(0,   rgba(scale3(mix(PAL.sky26[4], PAL.sky27[4], e), 0.90), 1));
+  g.addColorStop(0.5, rgba(scale3(mix(PAL.sky26[2], PAL.sky27[2], e), 0.47), 1));
+  g.addColorStop(1,   rgba(scale3(mix(PAL.sky26[0], PAL.sky27[0], e), 0.30), 1));
+  c.fillStyle = g;
+  c.fillRect(0, 0, W, waterH);
+
+  /* dark band — the hills' reflection */
+  const bg = c.createLinearGradient(0, 0, 0, waterH * 0.36);
+  bg.addColorStop(0, 'rgba(7,11,18,0.55)');
+  bg.addColorStop(1, 'rgba(7,11,18,0)');
+  c.fillStyle = bg;
+  c.fillRect(0, 0, W, waterH * 0.36);
+
+  /* crisp horizon line */
+  c.fillStyle = rgba(mix(PAL.rim26, PAL.rim27, e), 0.4);
+  c.fillRect(0, 0, W, 1.25);
+
+  c.save();
+  c.globalCompositeOperation = 'lighter';
+
+  /* the sky's luminous bodies, mirrored and sliced by shimmer */
+  smear(c, t, skyState.moonX, [214, 228, 242], 0.15 * skyState.moonA, 46);
+  smear(c, t, skyState.sunX,  [255, 226, 160], 0.22 * skyState.sunA, 84);
+
+  /* the glowing year numerals, breathing with the morph */
+  if (glyph.built){
+    const gc = mix(PAL.glowA[0], PAL.glowA[1], e);
+    const puls = 0.55 + 0.45 * Math.sin(Math.PI * mRaw);
+    smear(c, t, glyph.yearCX + heroPar.x, gc, (0.10 + 0.09 * e) * puls, Math.max(90, glyph.yearW * 0.6));
+  }
+  for (const o of orbs){ if (o._a > 0) smear(c, t, o._x, [190, 250, 240], 0.10 * o._a, 22); }
+
+  /* drifting shimmer streaks */
+  c.fillStyle = 'rgb(196,236,229)';
+  for (const r of rip){
+    const len = r.len * W;
+    const x = ((r.x * W + t * r.sp) % (W + len)) - len;
+    const y = r.y * waterH;
+    const a = r.a * (0.35 + 0.65 * Math.abs(Math.sin(t * 0.8 + r.tw)));
+    c.globalAlpha = a;
+    c.fillRect(x, y, len, 1.4);
+  }
+
+  /* slow expanding ripple rings */
+  c.strokeStyle = 'rgb(200,242,234)';
+  c.lineWidth = 1;
+  for (const rg2 of rings){
+    const cyc = (t * 0.11 + rg2.ph) % 1;
+    const rad = 8 + cyc * 100;
+    c.globalAlpha = (1 - cyc) * 0.10;
+    c.beginPath();
+    c.ellipse(rg2.x * W, rg2.y * waterH, rad, rad * 0.3, 0, 0, TAU);
+    c.stroke();
+  }
+  c.restore();
+  c.globalAlpha = 1;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   10 · FX RENDER  (fireflies ⇄ constellations · orbs · glyph)
+   ══════════════════════════════════════════════════════════════════ */
+/* Batched fireflies: 6 colour buckets × (halo path + core path) ≈ 12
+   fills per frame instead of ~360 — same luminous field, a fraction of
+   the raster cost. Escort sparks join the core path. */
+const FLY_NB = 6;
+const fBuckets = [];
+for (let b = 0; b < FLY_NB; b++) fBuckets.push([]);
+
+function drawFlies(p, t, c){
+  const settle = smooth(0.28, 0.70, p);            // firefly → node morph
+  const se = easeInOutCubic(settle);
+  const escort = smooth(0.42, 0.74, p);            // "multiply" companion sparks
+  const speed = 1 + 1.5 * smooth(0.18, 0.60, p);   // "accelerate" through convergence
+  const cmBase = smooth(0.28, 0.70, p);            // colour follows the morph
+  const nodes = nodeCache.pts;
+  const pull = S.hasPtr && !S.rm;
+  for (let b = 0; b < FLY_NB; b++) fBuckets[b].length = 0;
+
+  /* pass 1 — advance physics, bucket by colour phase */
+  for (const f of flies){
+    const tt = t * speed;
+    /* organic wander */
+    const wx = f.ax * W
+      + Math.cos(tt * f.sp + f.ph) * f.wr
+      + Math.sin(tt * f.sp * 0.63 + f.ph2) * f.wr * 0.55;
+    const wy = f.ay * horizonY
+      + Math.sin(tt * f.sp * 0.9 + f.ph) * f.wr * 0.8
+      + Math.cos(tt * f.sp * 0.5 + f.ph2) * f.wr * 0.5;
+    /* geometric destination — a node with a tightening orbit */
+    const nd = nodes[f.node];
+    const oo = f.orb * (1 - 0.55 * se);
+    const nx = nd.x + Math.cos(t * f.osp + f.ph) * oo;
+    const ny = nd.y + Math.sin(t * f.osp * 1.2 + f.ph2) * oo;
+    let x = lerp(wx, nx, se), y = lerp(wy, ny, se);
+    /* gentle attraction toward the pointer — tactile, never chaotic */
+    if (pull){
+      const dx = S.px - x, dy = S.py - y;
+      const d = Math.hypot(dx, dy);
+      if (d < 170 && d > 0.001){
+        const k = (1 - d / 170) * 17;
+        x += dx / d * k; y += dy / d * k;
+      }
+    }
+    f._x = x; f._y = y;
+    if (escort > 0.01 && !S.rm){                   // one orbiting companion spark
+      f._ex = x + Math.cos(t * 2.6 + f.ph * 3) * 11;
+      f._ey = y + Math.sin(t * 2.2 + f.ph2 * 3) * 9;
+      f._esc = true;
+    } else f._esc = false;
+    const ci = clamp01(cmBase + (f.cmix - 0.5) * 0.35);
+    fBuckets[Math.min(FLY_NB - 1, (ci * FLY_NB) | 0)].push(f);
+  }
+
+  /* pass 2 — two batched fills per bucket (halo, then core + escorts) */
+  for (let b = 0; b < FLY_NB; b++){
+    const list = fBuckets[b];
+    if (!list.length) continue;
+    const col = mix(FLY_A, FLY_B, (b + 0.5) / FLY_NB);
+    const fl = 0.55 + 0.45 * Math.sin(t * 2.3 + b * 1.05);  // wave-like flicker
+    c.fillStyle = rgba(col, 1);
+    c.globalAlpha = 0.13 * fl;
+    c.beginPath();
+    for (const f of list){
+      const r = f.sz * 3.1;
+      c.moveTo(f._x + r, f._y);
+      c.arc(f._x, f._y, r, 0, TAU);
+    }
+    c.fill();
+    c.globalAlpha = 0.9 * fl;
+    c.beginPath();
+    for (const f of list){
+      c.moveTo(f._x + f.sz, f._y);
+      c.arc(f._x, f._y, f.sz, 0, TAU);
+      if (f._esc){ c.moveTo(f._ex + 0.9, f._ey); c.arc(f._ex, f._ey, 0.9, 0, TAU); }
+    }
+    c.fill();
+  }
+  c.globalAlpha = 1;
+}
+
+/* Batched constellation nodes: links in one stroke, blooms in one fill,
+   cores in one fill, pulse rings in one stroke — ~5 raster passes. */
+function drawNodes(p, t, c){
+  const la = smooth(0.40, 0.72, p);                // constellation link fade-in
+  if (la < 0.01) return;
+  const pts = nodeCache.pts;
+  c.lineWidth = 1;
+  c.strokeStyle = rgba([150, 240, 225], 0.30 * la);
+  c.beginPath();
+  for (const [a, b] of nodeCache.links){
+    c.moveTo(pts[a].x, pts[a].y);
+    c.lineTo(pts[b].x, pts[b].y);
+  }
+  c.stroke();
+  c.fillStyle = 'rgb(170,250,236)';
+  c.globalAlpha = 0.09 * la;                       // node blooms (radius pulses)
+  c.beginPath();
+  for (let i = 0; i < pts.length; i++){
+    const n = pts[i];
+    const r = 9 + 3 * Math.sin(t * 1.8 + i * 1.3);
+    c.moveTo(n.x + r, n.y);
+    c.arc(n.x, n.y, r, 0, TAU);
+  }
+  c.fill();
+  c.globalAlpha = 0.75 * la;                       // node cores
+  c.beginPath();
+  for (let i = 0; i < pts.length; i++){
+    c.moveTo(pts[i].x + 1.8, pts[i].y);
+    c.arc(pts[i].x, pts[i].y, 1.8, 0, TAU);
+  }
+  c.fill();
+  c.strokeStyle = 'rgb(190,252,240)';              // pulse rings (radius pulses)
+  c.globalAlpha = 0.20 * la;
+  c.beginPath();
+  for (let i = 0; i < pts.length; i++){
+    const n = pts[i];
+    const r = 4.5 + 2.5 * (0.5 + 0.5 * Math.sin(t * 1.8 + i * 1.3));
+    c.moveTo(n.x + r, n.y);
+    c.arc(n.x, n.y, r, 0, TAU);
+  }
+  c.stroke();
+  c.globalAlpha = 1;
+}
+
+function drawOrbs(p, t, c){
+  const a0 = smooth(0.55, 0.9, p);
+  if (a0 < 0.01){ for (const o of orbs) o._a = 0; return; }
+  orbs.forEach((o, i) => {
+    const x = o.fx * W + Math.sin(t * 0.3 + i * 2.1) * 10;
+    const y = horizonY - o.fy * H * 0.30 - 24 + Math.sin(t * 0.55 + i * 1.4) * 7;
+    o._x = x; o._a = a0;                           // cached for the water pass
+    const g = c.createRadialGradient(x, y, 0, x, y, o.r * 4);
+    g.addColorStop(0, rgba([235, 255, 250], 0.85 * a0));
+    g.addColorStop(0.3, rgba([170, 250, 236], 0.35 * a0));
+    g.addColorStop(1, rgba([170, 250, 236], 0));
+    c.fillStyle = g;
+    c.beginPath(); c.arc(x, y, o.r * 4, 0, TAU); c.fill();
+    c.globalAlpha = 0.9 * a0;
+    c.fillStyle = 'rgb(245,255,252)';
+    c.beginPath(); c.arc(x, y, o.r * 0.5, 0, TAU); c.fill();
+    c.globalAlpha = 1;
+  });
+}
+
+function drawFX(p, t, mRaw){
+  const c = fctx;
+  c.clearRect(0, 0, W, H);
+  c.save();
+  c.globalCompositeOperation = 'lighter';          // everything glows additively
+  drawFlies(p, t, c);
+  drawNodes(p, t, c);
+  drawOrbs(p, t, c);
+  drawGlyph(p, t, mRaw, c);
+  c.restore();
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   11 · DOM / SVG SYNC  (all pure functions of progress)
+   Smooth gradients are quantized to perceptual steps: the DOM is only
+   touched when a value crosses a visible threshold. During playback
+   this cuts style recalcs ~10x; scrubbing still updates instantly.
+   ══════════════════════════════════════════════════════════════════ */
+let lastP = -1, lastM = -1, lastPhase = -1, lastSlider = -1, lastBloom = '';
+const Q = { palE: -9, heroE: -9, heroPu: -9, f6: -9, f7: -9, aA: -9, aB: -9, bA: -9, bX: -9, fill: -9 };
+/* commit `next` only once it steps past `prev` by `step` — else keep prev */
+const qcommit = (prev, next, step) => (Math.abs(next - prev) >= step ? next : prev);
+
+function updatePalette(e, p){
+  const ne = qcommit(Q.palE, e, 1 / 96);
+  if (ne === Q.palE) return;                        // sub-perceptual color drift
+  Q.palE = ne;
+  const r = document.documentElement.style;
+  r.setProperty('--m-far',   rgb(mix(PAL.mFar[0],  PAL.mFar[1],  ne)));
+  r.setProperty('--m-mid',   rgb(mix(PAL.mMid[0],  PAL.mMid[1],  ne)));
+  r.setProperty('--m-near',  rgb(mix(PAL.mNear[0], PAL.mNear[1], ne)));
+  r.setProperty('--rim',     rgba(mix(PAL.rim26, PAL.rim27, ne), 0.30 + 0.22 * ne));
+  r.setProperty('--canopy',  rgb(mix(PAL.canopy[0], PAL.canopy[1], ne)));
+  r.setProperty('--canopy2', rgb(mix(PAL.canopy2[0], PAL.canopy2[1], ne)));
+  r.setProperty('--trunk',   rgb(mix(PAL.trunk[0], PAL.trunk[1], ne)));
+  r.setProperty('--arch',    rgb(mix(PAL.arch[0], PAL.arch[1], ne)));
+  r.setProperty('--vineStem',rgb(mix(PAL.stem[0], PAL.stem[1], ne)));
+  r.setProperty('--leaf',    rgb(mix(PAL.leaf[0], PAL.leaf[1], ne)));
+  r.setProperty('--lightdot',rgb(mix(PAL.lightdot[0], PAL.lightdot[1], ne)));
+  /* phase dot: amber → emerald through the convergence */
+  const dc = mix([232, 165, 75], [125, 250, 191], clamp01((p - 0.30) / 0.42));
+  E.phaseDot.style.background = rgb(dc);
+  E.phaseDot.style.boxShadow = `0 0 9px ${rgba(dc, 0.85)}`;
+}
+
+function updateHeroText(p, mRaw, e){
+  /* quantized drivers → the big text-shadow re-raster only fires on
+     visible change (≈40 times across the whole sequence, not 480) */
+  const ne  = qcommit(Q.heroE,  e,             1 / 96);
+  const npu = qcommit(Q.heroPu, Math.pow(Math.sin(Math.PI * mRaw), 2), 1 / 32);
+  if (ne !== Q.heroE || npu !== Q.heroPu){
+    Q.heroE = ne; Q.heroPu = npu;
+    E.year.style.color = rgb(mix(PAL.yearInk[0], PAL.yearInk[1], ne));
+    const gc = mix(PAL.glowA[0], PAL.glowA[1], ne);
+    E.year.style.textShadow =
+      `0 0 ${(14 + 14 * ne) | 0}px ${rgba(gc, 0.50 + 0.22 * ne + 0.18 * npu)}, ` +
+      `0 0 ${(40 + 24 * ne) | 0}px ${rgba(gc, 0.30 + 0.12 * ne)}`;
+    document.documentElement.style.setProperty('--heroGlow', rgba(gc, 0.34 + 0.14 * ne + 0.20 * npu));
+    E.yearGlow.style.opacity = (0.5 + 0.35 * npu).toFixed(3);
+  }
+  /* poetic subtitle crossfade */
+  const aA = 1 - smooth(0.34, 0.52, p);
+  const aB = smooth(0.52, 0.68, p);
+  const nA = qcommit(Q.aA, aA, 1 / 32);
+  const nB = qcommit(Q.aB, aB, 1 / 32);
+  if (nA !== Q.aA){
+    Q.aA = nA;
+    E.subA.style.opacity = nA.toFixed(3);
+    E.subA.style.transform = `translateY(${((1 - nA) * 10).toFixed(1)}px)`;
+  }
+  if (nB !== Q.aB){
+    Q.aB = nB;
+    E.subB.style.opacity = nB.toFixed(3);
+    E.subB.style.transform = `translateY(${((1 - nB) * 10).toFixed(1)}px)`;
+  }
+}
+
+function updateDigits(mRaw){
+  /* the crisp DOM "6" dissolves as particles take over; "7" re-crystallizes */
+  const f6 = smooth(0.08, 0.34, mRaw);
+  const n6 = qcommit(Q.f6, f6, 1 / 48);
+  if (n6 !== Q.f6){
+    Q.f6 = n6;
+    E.d6.style.opacity = (1 - n6).toFixed(3);
+    E.d6.style.filter = n6 > 0.001 ? `blur(${(n6 * 3.5).toFixed(2)}px)` : 'none';
+    E.d6.style.transform = `translateY(${(-n6 * 7).toFixed(2)}px) scale(${(1 + n6 * 0.03).toFixed(4)})`;
+  }
+  const f7 = smooth(0.66, 0.90, mRaw);
+  const n7 = qcommit(Q.f7, f7, 1 / 48);
+  if (n7 !== Q.f7){
+    Q.f7 = n7;
+    E.d7.style.opacity = n7.toFixed(3);
+    E.d7.style.filter = n7 < 0.999 ? `blur(${((1 - n7) * 3).toFixed(2)}px)` : 'none';
+    E.d7.style.transform = `translateY(${((1 - n7) * 7).toFixed(2)}px)`;
+  }
+}
+
+function updateVines(p){
+  for (const g of veinGs){
+    const s = parseFloat(g.dataset.s);
+    g.style.opacity = clamp01((p - (s - 0.05)) / 0.16).toFixed(3);
+  }
+  organicG.style.opacity = (1 - 0.4 * smooth(0.2, 0.7, p)).toFixed(3);
+  for (const path of drawPaths){
+    const s = parseFloat(path.dataset.s);
+    const d = parseFloat(path.dataset.d);
+    const local = clamp01((p - s) / d);
+    path.style.strokeDashoffset = (100 * (1 - easeInOutCubic(local))).toFixed(1);
+  }
+}
+
+function updateArch(p){
+  E.archi.style.opacity = smooth(0.42, 0.75, p).toFixed(3);
+}
+
+function updateSliderFill(p){
+  const np = qcommit(Q.fill, p, 0.004);            // ~250 perceptual steps
+  if (np === Q.fill) return;
+  Q.fill = np;
+  const pc = (np * 100).toFixed(1);
+  const cFill = mix([232, 165, 75], [125, 250, 191], easeInOutCubic(np));
+  E.scrub.style.background =
+    `linear-gradient(90deg, ${rgba(cFill, 0.95)} ${pc}%, rgba(255,255,255,.13) ${pc}%)`;
+}
+
+function updateTrees(t){
+  const p = S.progress;
+  const amp = S.rm ? 0 : 1;
+  sways.forEach((g, i) => {
+    const a = Math.sin(t * 0.85 + i * 1.7) * 1.3 * amp;
+    if (Math.abs(a - (g._la || 0)) > 0.06){        // quantized sway writes
+      g._la = a;
+      g.setAttribute('transform', `rotate(${a.toFixed(2)})`);
+    }
+  });
+  const base = smooth(0.55, 0.85, p);
+  dlights.forEach((g, i) => {
+    const o = base * (0.7 + 0.3 * Math.sin(t * 2.4 + i * 1.9));
+    if (Math.abs(o - (g._lo || -1)) > 0.02){       // quantized flicker writes
+      g._lo = o;
+      g.style.opacity = o.toFixed(3);
+    }
+  });
+}
+
+function syncDOM(p, mRaw){
+  /* landing exactly on 0 or 1 force-commits every quantizer so the
+     resting states are pixel-exact (the reset fires once, not per frame) */
+  if (p === 0 || p === 1){
+    /* reset quantizers AND change-gates: the final playback step can be
+       smaller than the gate threshold, which would otherwise strand the
+       last sub-step (e.g. d7 at 0.981 instead of a crisp 1) */
+    if (!S._atEnd){ S._atEnd = true; for (const k in Q) Q[k] = -9; lastP = -1; lastM = -1; }
+  } else S._atEnd = false;
+  const e = easeInOutCubic(p);
+  if (lastP < 0 || Math.abs(p - lastP) > 0.0006){
+    lastP = p;
+    updatePalette(e, p);
+    updateHeroText(p, mRaw, e);
+    updateVines(p);
+    updateArch(p);
+    updateSliderFill(p);
+  }
+  if (lastM < 0 || Math.abs(mRaw - lastM) > 0.0006){
+    lastM = mRaw;
+    updateDigits(mRaw);
+  }
+  const v = Math.round(p * 1000);
+  if (!S.scrubbing && Math.round(+E.scrub.value) !== v) E.scrub.value = v;
+  if (v !== lastSlider){
+    lastSlider = v;
+    const pcInt = Math.round(p * 100);
+    const pcStr = String(pcInt).padStart(3, '0') + '%';
+    E.readout.textContent = pcStr;                  // matches the HUD chip
+    E.hudPct.textContent = pcStr;
+  }
+  const ph = p < 0.30 ? 0 : p < 0.72 ? 1 : 2;
+  if (ph !== lastPhase){ lastPhase = ph; E.phaseTxt.textContent = PHASES[ph]; }
+  /* midpoint light-flare bloom sweep — quantized, and fully hidden
+     outside its window so the blend costs nothing at rest */
+  const bAn = Math.exp(-Math.pow((p - 0.5) / 0.095, 2)) * (S.rm ? 0.6 : 0.8);
+  const bxn = lerp(-80, 80, clamp01((p - 0.28) / 0.44));
+  const nA = qcommit(Q.bA, bAn, 0.01);
+  const nX = qcommit(Q.bX, bxn, 0.25);
+  if (nA !== Q.bA || nX !== Q.bX){
+    Q.bA = nA; Q.bX = nX;
+    E.bloom.style.opacity = nA.toFixed(2);
+    E.bloom.style.visibility = nA > 0.01 ? 'visible' : 'hidden';
+    E.bloom.style.transform = `translate3d(${nX.toFixed(2)}vw,0,0)`;
+  }
+}
+
+/* parallax — far layers drift least, foreground most, typography floats.
+   Writes are skipped while the smoothed pointer sits still so an idle
+   scene never touches the style system. */
+function applyParallax(){
+  const k = S.rm ? 0 : 1;
+  const px = S.smx * k, py = S.smy * k;
+  if (Math.abs(px - (S._lx || 0)) < 0.002 && Math.abs(py - (S._ly || 0)) < 0.002) return;
+  S._lx = px; S._ly = py;
+  E.mFar.style.transform  = `translate3d(${(px * -8).toFixed(2)}px, ${(py * -4).toFixed(2)}px, 0)`;
+  E.mMid.style.transform  = `translate3d(${(px * -14).toFixed(2)}px, ${(py * -7).toFixed(2)}px, 0)`;
+  E.mNear.style.transform = `translate3d(${(px * -22).toFixed(2)}px, ${(py * -11).toFixed(2)}px, 0)`;
+  E.vineL.style.transform = `translate3d(${(px * -30).toFixed(2)}px, ${(py * -8).toFixed(2)}px, 0)`;
+  E.vineR.style.transform = `translate3d(${(px * -30).toFixed(2)}px, ${(py * -8).toFixed(2)}px, 0)`;
+  heroPar.x = px * -14; heroPar.y = py * -9;
+  E.hero.style.transform = `translateY(-5vh) translate3d(${heroPar.x.toFixed(2)}px, ${heroPar.y.toFixed(2)}px, 0)`;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   12 · CONTROLS  (play/pause · replay · scrub · keys · pointer)
+   ══════════════════════════════════════════════════════════════════ */
+function setProgress(v){
+  S.progress = clamp01(v);
+  S.playT = invEase(S.progress);   // keep the playback clock consistent
+}
+function syncPlayIcon(){
+  E.icPlay.style.display  = S.playing ? 'none' : 'block';
+  E.icPause.style.display = S.playing ? 'block' : 'none';
+  E.btnPlay.setAttribute('aria-label', S.playing ? 'Pause transition' : 'Play transition');
+}
+function togglePlay(){
+  if (S.playing){ S.playing = false; }
+  else {
+    if (S.playT >= 1 || S.progress >= 1){ S.playT = 0; S.progress = 0; }  // finished → restart
+    S.playing = true;
+  }
+  syncPlayIcon();
+}
+E.btnPlay.addEventListener('click', togglePlay);
+E.btnReplay.addEventListener('click', () => {
+  S.playT = 0; S.progress = 0; S.playing = true;        // explicit ask → play
+  syncPlayIcon();
+});
+E.scrub.addEventListener('pointerdown', () => {
+  S.scrubbing = true;
+  S.wasPlaying = S.playing;
+  S.playing = false;
+  syncPlayIcon();
+});
+E.scrub.addEventListener('input', e => setProgress(+e.target.value / 1000));
+const endScrub = () => {
+  if (!S.scrubbing) return;
+  S.scrubbing = false;
+  if (S.wasPlaying && S.playT < 1){ S.playing = true; }
+  syncPlayIcon();
+};
+E.scrub.addEventListener('pointerup', endScrub);
+E.scrub.addEventListener('pointercancel', endScrub);
+E.scrub.addEventListener('lostpointercapture', endScrub);
+
+window.addEventListener('keydown', e => {
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'BUTTON')) return; // native behaviour wins
+  if (e.code === 'Space'){ e.preventDefault(); togglePlay(); }
+  else if (e.code === 'KeyR'){ S.playT = 0; S.progress = 0; S.playing = true; syncPlayIcon(); }
+  else if (e.code === 'ArrowLeft'){ e.preventDefault(); setProgress(S.progress - 0.02); }
+  else if (e.code === 'ArrowRight'){ e.preventDefault(); setProgress(S.progress + 0.02); }
+  else if (e.code === 'Home'){ setProgress(0); }
+  else if (e.code === 'End'){ setProgress(1); }
+});
+
+const onPtr = e => {
+  S.px = e.clientX; S.py = e.clientY; S.hasPtr = true;
+  S.mx = (e.clientX / W) * 2 - 1;
+  S.my = (e.clientY / H) * 2 - 1;
+};
+window.addEventListener('pointermove', onPtr, { passive: true });
+window.addEventListener('pointerdown', onPtr, { passive: true });
+window.addEventListener('pointerup', e => {          // touch: release the pull
+  if (e.pointerType === 'touch'){ S.hasPtr = false; S.mx = 0; S.my = 0; }
+}, { passive: true });
+document.documentElement.addEventListener('mouseleave', () => {
+  S.hasPtr = false; S.mx = 0; S.my = 0;
+});
+/* live reduced-motion awareness */
+matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', ev => { S.rm = ev.matches; });
+
+/* HUD clock */
+function tickClock(){
+  E.clock.textContent = new Date().toLocaleTimeString(undefined, { hour12: false });
+}
+setInterval(tickClock, 1000);
+
+/* ══════════════════════════════════════════════════════════════════
+   13 · MAIN LOOP · RESIZE · INIT
+   ══════════════════════════════════════════════════════════════════ */
+function frame(ts){
+  requestAnimationFrame(frame);
+  if (!S.last) S.last = ts;
+  const dt = Math.min(0.05, (ts - S.last) / 1000);   // delta-time, clamp hiccups
+  S.last = ts;
+  S.time += dt * (S.rm ? 0.2 : 1);                   // ambient clock (calmer if RM)
+
+  /* the 8-second sequence: linear clock → eased progress */
+  if (S.playing){
+    S.playT = Math.min(1, S.playT + dt * 1000 / DUR);
+    S.progress = easeInOutCubic(S.playT);
+    if (S.playT >= 1){ S.playing = false; syncPlayIcon(); }
+  }
+
+  /* smooth the pointer for buttery parallax */
+  const sm = 1 - Math.exp(-dt * 4.5);
+  S.smx += (S.mx - S.smx) * sm;
+  S.smy += (S.my - S.smy) * sm;
+
+  applyParallax();
+
+  const p = S.progress;
+  const mRaw = clamp01((p - 0.30) / 0.42);           // digit-morph sub-window
+  drawSky(p, S.time);
+  drawWater(p, S.time, mRaw);
+  drawFX(p, S.time, mRaw);
+  updateTrees(S.time);
+  syncDOM(p, mRaw);
+}
+
+/* throttled resize — rebuild only what depends on geometry */
+let resizeTimer = 0;
+function onResize(){
+  fitAll();
+  computeNodes();
+  buildStars();
+  buildFlies();
+  if (glyph.built || document.fonts) buildGlyph();
+  lastP = -1; lastM = -1;                            // force a full resync
+}
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(onResize, 150);
+}, { passive: true });
+
+function init(){
+  fitAll();
+  computeNodes();
+  buildStars();
+  buildFlies();
+  tickClock();
+  syncPlayIcon();
+  syncDOM(0, 0);
+  applyParallax();
+  document.body.classList.add('ready');
+  requestAnimationFrame(frame);
+
+  /* measure the glyphs once system fonts are settled, then autoplay */
+  let started = false;
+  const start = () => {
+    if (started) return;
+    started = true;
+    buildGlyph();
+    lastM = -1;
+    if (!S.rm){
+      setTimeout(() => {
+        if (!S.playing && !S.scrubbing && S.playT === 0){
+          S.playing = true;
+          syncPlayIcon();
+        }
+      }, 700);
+    }
+  };
+  if (document.fonts && document.fonts.ready){
+    document.fonts.ready.then(start);
+    setTimeout(start, 1200);                          // safety net
+  } else {
+    start();
+  }
+}
+init();
+})();
+</script>
+</body>
+</html>
